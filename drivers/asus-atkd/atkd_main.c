@@ -135,8 +135,7 @@ static void atkd_fan_init(struct atkd *a)
 
 	mutex_lock(&a->lock);
 	read = ACPI_SUCCESS(acpi_evaluate_integer(NULL, ATKD_THPL_PATH, NULL, &thpl));
-	fan = atkd_probe_fan(read, thpl);
-	if (fan >= 0) {
+	if (atkd_probe_fan(read, thpl, &fan)) {
 		if (atkd_devs(a, ATKD_DEV_FAN_MODE, fan)) {
 			dev_warn(a->dev, "fan mode not set by firmware (THPL %llu), setting balanced failed\n",
 				 thpl);

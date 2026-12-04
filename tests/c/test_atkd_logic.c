@@ -123,6 +123,15 @@ static void test_thpl(void)
 }
 
 /* THPL reads 0 at boot until the first set; only then is balanced set. */
+/* atkd_probe_fan's answer; *fan starts as a sentinel no mode uses. */
+#define PROBE_SENTINEL	(-12345)
+
+static bool probe(bool thpl_read, u64 thpl, int *fan)
+{
+	*fan = PROBE_SENTINEL;
+	return atkd_probe_fan(thpl_read, thpl, fan);
+}
+
 static void test_probe_fan(void)
 {
 	u64 valid[] = { ATKD_THPL_STANDARD, ATKD_THPL_SILENT, ATKD_THPL_PERFORMANCE };
@@ -132,25 +141,31 @@ static void test_probe_fan(void)
 		0xffffffffffffffffULL,
 	};
 	unsigned int i;
+	int fan;
 
 	/* the boot the bug was seen on */
-	CHECK(atkd_probe_fan(true, 0) == ATKD_FAN_STANDARD);
+	CHECK(probe(true, 0, &fan));
+	CHECK(fan == ATKD_FAN_STANDARD);
 	for (i = 0; i < sizeof(invalid) / sizeof(invalid[0]); i++) {
-		CHECK(atkd_probe_fan(true, invalid[i]) == ATKD_FAN_STANDARD);
-		CHECK(atkd_probe_fan(false, invalid[i]) == -1);
+		CHECK(probe(true, invalid[i], &fan));
+		CHECK(fan == ATKD_FAN_STANDARD);
+		CHECK(!probe(false, invalid[i], &fan));
+		CHECK(fan == PROBE_SENTINEL);
 	}
 	/* a mode the firmware holds, or might, is never overwritten */
 	for (i = 0; i < sizeof(valid) / sizeof(valid[0]); i++) {
-		CHECK(atkd_probe_fan(true, valid[i]) == -1);
-		CHECK(atkd_probe_fan(false, valid[i]) == -1);
+		CHECK(!probe(true, valid[i], &fan));
+		CHECK(fan == PROBE_SENTINEL);
+		CHECK(!probe(false, valid[i], &fan));
+		CHECK(fan == PROBE_SENTINEL);
 	}
-	CHECK(atkd_probe_fan(true, 1) == -1);
-	CHECK(atkd_probe_fan(true, 2) == -1);
-	CHECK(atkd_probe_fan(true, 4) == -1);
+	/* the firmware's values themselves, not just the macros */
+	CHECK(!probe(true, 1, &fan));
+	CHECK(!probe(true, 2, &fan));
+	CHECK(!probe(true, 4, &fan));
+	CHECK(fan == PROBE_SENTINEL);
 	/* balanced, as DEVS takes it, not THPL's 1 or another mode */
 	CHECK(ATKD_FAN_STANDARD == 0);
-	CHECK(atkd_probe_fan(true, 0) != ATKD_FAN_PERFORMANCE);
-	CHECK(atkd_probe_fan(true, 0) != ATKD_FAN_SILENT);
 }
 
 static void test_charge_limit_check(void)
