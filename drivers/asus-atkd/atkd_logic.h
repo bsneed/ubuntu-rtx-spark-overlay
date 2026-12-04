@@ -118,6 +118,22 @@ static inline int atkd_thpl_to_profile(u64 thpl, enum platform_profile_option *p
 	}
 }
 
+/*
+ * atkd_probe_fan: whether probe must set a fan mode; if so, *FAN is the
+ * mode to set, otherwise *FAN is left alone. THPL holds 0 until the first
+ * fan-mode set after boot. A mode it does hold, or one it couldn't be read
+ * for (THPL_READ false), is kept.
+ */
+static inline bool atkd_probe_fan(bool thpl_read, u64 thpl, int *fan)
+{
+	enum platform_profile_option profile;
+
+	if (!thpl_read || !atkd_thpl_to_profile(thpl, &profile))
+		return false;
+	*fan = ATKD_FAN_STANDARD;
+	return true;
+}
+
 /* atkd_charge_limit_check: a limit userspace may set, 1-100 percent. */
 static inline int atkd_charge_limit_check(int percent)
 {

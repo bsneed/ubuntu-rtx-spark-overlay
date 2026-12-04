@@ -126,6 +126,28 @@ static const struct platform_profile_ops atkd_profile_ops = {
 
 /* Probe, resume */
 
+/* Until a mode is set, THPL reads 0 and the profile can't be read; start in balanced. */
+static void atkd_fan_init(struct atkd *a)
+{
+	unsigned long long thpl = 0;
+	bool read;
+	int fan;
+
+	mutex_lock(&a->lock);
+	read = ACPI_SUCCESS(acpi_evaluate_integer(NULL, ATKD_THPL_PATH, NULL, &thpl));
+	if (atkd_probe_fan(read, thpl, &fan)) {
+		if (atkd_devs(a, ATKD_DEV_FAN_MODE, fan)) {
+			dev_warn(a->dev, "fan mode not set by firmware (THPL %llu), setting balanced failed\n",
+				 thpl);
+		} else {
+			a->fan = fan;
+			dev_info(a->dev, "fan mode not set by firmware (THPL %llu), set to balanced\n",
+				 thpl);
+		}
+	}
+	mutex_unlock(&a->lock);
+}
+
 static int atkd_probe(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
@@ -160,6 +182,7 @@ static int atkd_probe(struct platform_device *pdev)
 		return -ENODEV;
 
 	if (a->has_fan) {
+		atkd_fan_init(a);
 		ppdev = devm_platform_profile_register(dev, ATKD_NAME, a, &atkd_profile_ops);
 		if (IS_ERR(ppdev))
 			return dev_err_probe(dev, PTR_ERR(ppdev), "platform profile\n");
