@@ -1,29 +1,30 @@
 # shellcheck shell=bash
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Stand-ins for what pieces/hid-asus.sh runs, for t-hid-asus.sh. Sourced.
+# Stand-ins for what the pieces run, shared by their tests. Sourced after
+# lib.sh.
 #
-# Knobs a test sets before calling the piece:
+# Knobs a test sets before calling a piece:
 #   DKMS_STATUS  lines `dkms status` knows, e.g.
 #                "rtx-spark-hid-asus/1.0, 7.0.0-test, aarch64: installed"
 #   FAIL_ON      a pattern; any sudo command matching it fails
 #   RUNNING      what `uname -r` says (default 7.0.0-test)
 
-# hid_asus_sandbox: load the piece against a sandbox. OVERLAY_ROOT is a copy
-# of the repository's drivers, so a test can edit them.
-hid_asus_sandbox() {
+# sandbox: load the libraries and every piece against a sandbox. OVERLAY_ROOT
+# is a copy of the repository's drivers, so a test can edit them.
+sandbox() {
     load lib/common.sh
+    load lib/dkms.sh
     load pieces/hid-asus.sh
-    mkdir -p "$T/overlay" "$T/sysfs" "$T/src" "$T/modprobe.d"
+    mkdir -p "$T/overlay" "$T/src" "$T/modprobe.d" "$T/hid"
     cp -R "$ROOT/drivers" "$T/overlay/"
     OVERLAY_ROOT="$T/overlay"
-    OVERLAY_SYSFS_HID="$T/sysfs"
     OVERLAY_USR_SRC="$T/src"
     OVERLAY_MODPROBE_D="$T/modprobe.d"
+    OVERLAY_SYSFS_HID="$T/hid"
     DKMS_STATUS=""
     FAIL_ON="no-such-command"
     RUNNING="7.0.0-test"
     unset KREL
-    mkdir -p "$T/sysfs/0018:0B05:4B42.0004"
 }
 
 uname() {
@@ -32,7 +33,7 @@ uname() {
 
 # dkms status [PKG[/VER]] [-k KREL]: the DKMS_STATUS lines that match.
 dkms() {
-    local want="${2:-}" krel=""
+    local want="${2:-}" krel="" line
     [[ "${3:-}" == "-k" ]] && krel="$4"
     if [[ "$1" != "status" ]]; then
         record "dkms $*"
@@ -46,30 +47,39 @@ dkms() {
     done
 }
 
-# sudo records the command and doesn't run it, except tee, which writes the
-# file so a second run sees it.
+# sudo records the command. install, rm and tee run for real, but only on
+# paths inside the sandbox; everything else only records.
 sudo() {
+    local a
     record "sudo $*"
     # shellcheck disable=SC2053  # FAIL_ON is a pattern
     [[ "$*" == $FAIL_ON ]] && return 1
-    if [[ "$1" == "tee" ]]; then
-        cat >"$2"
-    fi
-    return 0
+    case "$1" in
+        install | rm | tee) ;;
+        *) return 0 ;;
+    esac
+    for a in "$@"; do
+        if [[ "$a" == /* && "$a" != "$T"/* ]]; then
+            fail "sudo $1 outside the sandbox: $a"
+            return 1
+        fi
+    done
+    command "$@"
 }
 
 systemctl() { record "systemctl $*"; }
 
-# installed_as_built VERSION: DKMS has VERSION installed for the running
-# kernel from the repository's own sources, and the options file is right.
-installed_as_built() {
-    local f
-    DKMS_STATUS="rtx-spark-hid-asus/$1, $RUNNING, aarch64: installed"
-    mkdir -p "$T/src/rtx-spark-hid-asus-$1"
-    for f in $HID_ASUS_FILES; do
-        cp "$T/overlay/drivers/hid-asus/$f" "$T/src/rtx-spark-hid-asus-$1/"
+# built PKG VERSION DIR FILE...: DKMS has VERSION of PKG installed for the
+# running kernel, from DIR's own sources.
+built() {
+    local pkg="$1" ver="$2" dir="$3" f
+    shift 3
+    DKMS_STATUS="${DKMS_STATUS:+$DKMS_STATUS
+}$pkg/$ver, $RUNNING, aarch64: installed"
+    mkdir -p "$T/src/$pkg-$ver"
+    for f in "$@"; do
+        cp "$dir/$f" "$T/src/$pkg-$ver/"
     done
-    echo "$HID_ASUS_OPTIONS" >"$(hid_asus_conf)"
 }
 
 # before A B: command A was run before command B.
@@ -78,4 +88,9 @@ before() {
     a="$(grep -n -F -- "$1" "$CALLS" | head -1 | cut -d: -f1)"
     b="$(grep -n -F -- "$2" "$CALLS" | head -1 | cut -d: -f1)"
     [[ -n "$a" && -n "$b" && "$a" -lt "$b" ]] || fail "'$1' should come before '$2'"
+}
+
+# count NEEDLE: how many recorded commands contain NEEDLE.
+count() {
+    grep -c -F -- "$1" "$CALLS" || true
 }

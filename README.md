@@ -21,8 +21,9 @@ Install their image, finish their post-install steps, then run this.
 ## Install
 
 ```sh
-./install.sh --check   # what applies to this laptop; changes nothing
-./install.sh           # install it (asks for sudo; don't run it with sudo)
+./install.sh --check      # what applies to this laptop; changes nothing
+./install.sh              # install it (asks for sudo; don't run it with sudo)
+./install.sh --uninstall  # remove every piece, back to Canonical's stack
 ```
 
 Safe to run again: a piece that is already in place is left alone.

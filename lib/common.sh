@@ -22,3 +22,17 @@ refuse_root() {
 kernel_release() {
     echo "${KREL:-$(uname -r)}"
 }
+
+# install_file SRC DEST: copy SRC to DEST (mode 644) when they differ.
+# Returns 0 when DEST changed, 1 when it was already the same, 2 on failure.
+install_file() {
+    cmp -s "$1" "$2" && return 1
+    sudo install -m 644 "$1" "$2" || return 2
+}
+
+# remove_file PATH: delete PATH if it exists. Returns 0 when it was removed,
+# 1 when there was nothing to remove, 2 on failure.
+remove_file() {
+    [[ -e "$1" ]] || return 1
+    sudo rm -f "$1" || return 2
+}

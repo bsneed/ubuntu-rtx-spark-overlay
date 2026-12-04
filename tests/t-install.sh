@@ -11,9 +11,11 @@ fake_pieces() {
     here_describe() { echo "the here piece"; }
     here_applies() { return 0; }
     here_install() { record "install here"; return "${HERE_RC:-0}"; }
+    here_uninstall() { record "uninstall here"; return "${HERE_RC:-0}"; }
     away_describe() { echo "the away piece"; }
     away_applies() { return 1; }
     away_install() { record "install away"; }
+    away_uninstall() { record "uninstall away"; }
 }
 
 installs_what_applies() {
@@ -67,13 +69,33 @@ real_pieces_registered() {
     load install.sh
     local piece fn
     for piece in $PIECES; do
-        for fn in describe applies install; do
+        for fn in describe applies install uninstall; do
             declare -F "${piece}_$fn" >/dev/null || fail "$piece has no ${piece}_$fn"
         done
     done
     has "hid_asus is installed" "hid_asus" "$PIECES"
 }
-t "every listed piece has describe, applies and install" real_pieces_registered
+t "every listed piece has describe, applies, install and uninstall" real_pieces_registered
+
+uninstall_everything() {
+    fake_pieces
+    main --uninstall
+    eq "succeeds" 0 $?
+    eq "every piece, whatever the hardware" "uninstall here
+uninstall away" "$(calls)"
+    has "heads each" "== remove the away piece" "$(msgs)"
+}
+t "--uninstall removes every piece, even ones for other hardware" uninstall_everything
+
+uninstall_failure() {
+    fake_pieces
+    HERE_RC=1
+    main --uninstall
+    eq "fails" 1 $?
+    has "keeps going" "uninstall away" "$(calls)"
+    has "names the failed piece" "Failed: here" "$(msgs)"
+}
+t "--uninstall keeps going past a failure and fails at the end" uninstall_failure
 
 guard_before_main() {
     has "checks root before main" 'refuse_root "$(id -u)" || exit 1
