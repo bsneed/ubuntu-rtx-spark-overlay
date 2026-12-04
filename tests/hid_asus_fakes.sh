@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Stand-ins for what pieces/hid-asus.sh runs, for t-hid-asus.sh. Sourced.
 #
 # Knobs a test sets before calling the piece:

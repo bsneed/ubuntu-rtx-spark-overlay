@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Shared by the overlay tests. Sourced, not run.
 #
 # Each test is a function run in its own subshell with a temp HOME, so tests

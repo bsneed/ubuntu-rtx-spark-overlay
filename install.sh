@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Installs every piece of the overlay that this laptop needs. Each piece checks
 # for its own hardware and skips itself otherwise. Safe to run again.
 #   ./install.sh          install

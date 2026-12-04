@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Runs every test of the overlay. Nothing here touches the machine: each
 # test works in a temp HOME against stand-ins for the commands the scripts run.
 #   bash tests/run.sh

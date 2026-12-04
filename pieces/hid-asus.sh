@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Piece: patched hid-asus (DKMS) for the 0B05:4B42 keyboard. See
 # drivers/hid-asus/README.md for what it fixes and when it can go. Sourced by
 # install.sh; uses lib/common.sh.

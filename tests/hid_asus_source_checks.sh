@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Checks on drivers/hid-asus itself, so a vendored-file update can't quietly
 # drop a fix. Sourced by t-hid-asus.sh.
 

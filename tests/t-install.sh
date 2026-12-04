@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-or-later
 # install.sh: the root guard, and how main runs the pieces.
 # shellcheck disable=SC2016  # $(id -u) is matched literally
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"

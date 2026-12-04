@@ -50,6 +50,19 @@ sudo, DKMS and the rest.
 
 ## Credits
 
-The `hid-asus` patches come from the [Omarchy](https://github.com/omacom/omarchy-pkgs) project and
-[LeonMarzollDev/proart-p16-linux](https://github.com/LeonMarzollDev/proart-p16-linux), which has a
-lot of ProArt P16 research that made this possible.
+This repository stands on [Leon Marzoll](https://github.com/LeonMarzollDev)'s work in
+[proart-p16-linux](https://github.com/LeonMarzollDev/proart-p16-linux), the first thorough bring-up
+of Linux on the ProArt P16. From there:
+
+- the `hid-asus` driver this repository builds: Leon's DKMS package, including his patches `0005`
+  (backlight levels) and `0006` (Fn-lock in sysfs);
+- the hardware research in his `docs/` that told us where to look;
+- his `tools/key-events.py`, which found the brightness-key bug fixed in `0007`.
+
+Fixes made here go back to his repository as well. Patches `0002`-`0004` come from the
+[Omarchy](https://github.com/omacom/omarchy-pkgs) project.
+
+## License
+
+GPL-2.0-or-later (see [LICENSE](LICENSE)), the same as the kernel's `hid-asus` that
+`drivers/hid-asus` is derived from.

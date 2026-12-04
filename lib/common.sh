@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Shared by install.sh and the pieces. Sourced, not run.
 
 log() { printf '%s\n' "$*"; }
