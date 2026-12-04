@@ -14,10 +14,12 @@ source "$OVERLAY_ROOT/lib/common.sh"
 source "$OVERLAY_ROOT/lib/dkms.sh"
 # shellcheck source=pieces/hid-asus.sh
 source "$OVERLAY_ROOT/pieces/hid-asus.sh"
+# shellcheck source=pieces/asus-atkd.sh
+source "$OVERLAY_ROOT/pieces/asus-atkd.sh"
 
 # In install order. Each name N has N_describe, N_applies, N_install and
 # N_uninstall.
-PIECES="hid_asus"
+PIECES="hid_asus asus_atkd"
 
 usage() {
     log "Usage: $0 [--check | --uninstall]"

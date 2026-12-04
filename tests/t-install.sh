@@ -74,6 +74,7 @@ real_pieces_registered() {
         done
     done
     has "hid_asus is installed" "hid_asus" "$PIECES"
+    has "asus_atkd is installed" "asus_atkd" "$PIECES"
 }
 t "every listed piece has describe, applies, install and uninstall" real_pieces_registered
 

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Let UPower, and with it GNOME's "Preserve battery health" switch, use the
+# charge limit asus-atkd adds to the system battery. UPower's own rule
+# (60-upower-battery.rules) imports CHARGE_LIMIT from its hwdb only for
+# batteries with a start threshold, and the ASUS EC has only an end threshold.
+# The approach is from LeonMarzollDev/proart-p16-linux (61-proart-battery.rules).
+ACTION=="remove", GOTO="rtx_spark_overlay_battery_end"
+
+SUBSYSTEM=="power_supply", KERNEL=="BAT*", ATTR{charge_control_end_threshold}!="", \
+  IMPORT{builtin}="hwdb 'battery:$kernel:$attr{model_name}:$attr{[dmi/id]modalias}'"
+
+LABEL="rtx_spark_overlay_battery_end"

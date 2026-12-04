@@ -33,6 +33,7 @@ Safe to run again: a piece that is already in place is left alone.
 | Piece | Hardware | Fixes | Retired when |
 |---|---|---|---|
 | [`hid-asus`](drivers/hid-asus) | keyboard `0B05:4B42` (ASUS ProArt P16 H7607BA, ProArt P14, Zenbook A16) | keyboard backlight levels, Fn-lock, F5/F6 display brightness | Canonical's kernel carries the patches |
+| [`asus-atkd`](drivers/asus-atkd) | ASUS firmware with `\_SB.ATKD` (ProArt P16; likely other ASUS RTX Spark laptops) | GNOME power modes (fan modes), battery charge limit ("Preserve battery health") | Canonical's kernel builds `asus-wmi` on arm64; skipped already when another driver provides power modes |
 
 ## Tested on
 
@@ -47,7 +48,8 @@ bash tests/run.sh
 ```
 
 Nothing in the tests touches the machine: each one runs in a temp directory against stand-ins for
-sudo, DKMS and the rest.
+sudo, DKMS and the rest. The C logic of `asus-atkd` is tested in userspace (needs `cc`), and where
+the running kernel's headers are installed the module is also built with warnings as errors.
 
 ## Credits
 
