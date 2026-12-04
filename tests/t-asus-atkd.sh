@@ -7,7 +7,11 @@ source "$(dirname "${BASH_SOURCE[0]}")/fakes.sh"
 PKG="rtx-spark-asus-atkd"
 load lib/dkms.sh
 VER="$(dkms_conf_version "$ROOT/drivers/asus-atkd")"
-[[ -n "$VER" ]] || { echo "no PACKAGE_VERSION in drivers/asus-atkd/dkms.conf"; exit 1; }
+[[ -n "$VER" ]] || {
+    echo "no PACKAGE_VERSION in drivers/asus-atkd/dkms.conf"
+    rm -rf "$SUITE_TMP"
+    exit 1
+}
 
 # acpi_device N PATH: a PNP0C14 device at an ACPI path.
 acpi_device() {
