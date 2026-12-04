@@ -5,6 +5,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/fakes.sh"
 
 PKG="rtx-spark-asus-atkd"
+load lib/dkms.sh
+VER="$(dkms_conf_version "$ROOT/drivers/asus-atkd")"
+[[ -n "$VER" ]] || { echo "no PACKAGE_VERSION in drivers/asus-atkd/dkms.conf"; exit 1; }
 
 # acpi_device N PATH: a PNP0C14 device at an ACPI path.
 acpi_device() {
@@ -22,7 +25,7 @@ laptop() {
 installed() {
     laptop
     # shellcheck disable=SC2086
-    built "$PKG" 1.0 "$T/overlay/drivers/asus-atkd" $ASUS_ATKD_FILES
+    built "$PKG" "$VER" "$T/overlay/drivers/asus-atkd" $ASUS_ATKD_FILES
     cp "$T/overlay/drivers/asus-atkd/$ASUS_ATKD_RULE" "$(asus_atkd_rule)"
     mkdir -p "$T/module/asus_atkd"
     profile asus-atkd 9
@@ -45,8 +48,8 @@ fresh_install() {
     laptop
     asus_atkd_install
     eq "succeeds" 0 $?
-    has "builds" "sudo dkms build $PKG/1.0 -k 7.0.0-test" "$(calls)"
-    exists "$T/src/$PKG-1.0/atkd_logic.h"
+    has "builds" "sudo dkms build $PKG/$VER -k 7.0.0-test" "$(calls)"
+    exists "$T/src/$PKG-$VER/atkd_logic.h"
     exists "$(asus_atkd_rule)"
     has "reloads udev rules" "sudo udevadm control --reload" "$(calls)"
     has "loads the module" "sudo modprobe asus_atkd" "$(calls)"
@@ -66,7 +69,7 @@ already_current() {
     asus_atkd_install
     eq "succeeds" 0 $?
     eq "runs nothing" "" "$(calls)"
-    has "says so" "$PKG 1.0 is already built for 7.0.0-test" "$(msgs)"
+    has "says so" "$PKG $VER is already built for 7.0.0-test" "$(msgs)"
 }
 t "nothing happens when it's built, ruled and loaded" already_current
 
@@ -85,7 +88,7 @@ rebuild_reloads() {
     echo "/* edited */" >>"$T/overlay/drivers/asus-atkd/atkd_main.c"
     asus_atkd_install
     eq "succeeds" 0 $?
-    has "rebuilds" "sudo dkms build $PKG/1.0" "$(calls)"
+    has "rebuilds" "sudo dkms build $PKG/$VER" "$(calls)"
     before "sudo modprobe -r asus_atkd" "sudo modprobe asus_atkd"
     lacks "rule untouched" "udevadm control" "$(calls)"
 }
@@ -150,7 +153,7 @@ build_fails() {
     FAIL_ON="dkms build*"
     asus_atkd_install
     eq "fails" 1 $?
-    has "says so" "$PKG 1.0 did not build for 7.0.0-test" "$(msgs)"
+    has "says so" "$PKG $VER did not build for 7.0.0-test" "$(msgs)"
     lacks "nothing loaded" "modprobe" "$(calls)"
     absent "$(asus_atkd_rule)"
 }
@@ -205,7 +208,7 @@ other_kernel() {
     KREL="7.0.0-next"
     asus_atkd_install
     eq "succeeds" 0 $?
-    has "builds for KREL" "sudo dkms build $PKG/1.0 -k 7.0.0-next" "$(calls)"
+    has "builds for KREL" "sudo dkms build $PKG/$VER -k 7.0.0-next" "$(calls)"
     lacks "doesn't load into the running kernel" "modprobe" "$(calls)"
     has "says when" "Takes effect when 7.0.0-next boots" "$(msgs)"
 }
@@ -215,8 +218,8 @@ uninstall_all() {
     installed
     asus_atkd_uninstall
     eq "succeeds" 0 $?
-    before "sudo modprobe -r asus_atkd" "sudo dkms remove $PKG/1.0 --all"
-    absent "$T/src/$PKG-1.0"
+    before "sudo modprobe -r asus_atkd" "sudo dkms remove $PKG/$VER --all"
+    absent "$T/src/$PKG-$VER"
     absent "$(asus_atkd_rule)"
     has "reloads udev rules" "sudo udevadm control --reload" "$(calls)"
     has "restarts power-profiles-daemon" "sudo systemctl try-restart power-profiles-daemon" "$(calls)"

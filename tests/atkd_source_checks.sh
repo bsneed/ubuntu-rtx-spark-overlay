@@ -48,6 +48,17 @@ udev_rule() {
 }
 t "the udev rule hands battery limits to UPower" udev_rule
 
+fan_init_before_profile() {
+    local init reg
+    init="$(grep -n 'atkd_fan_init(a);' "$ATKD_DRIVER/atkd_main.c" | cut -d: -f1)"
+    reg="$(grep -n 'devm_platform_profile_register(' "$ATKD_DRIVER/atkd_main.c" | cut -d: -f1)"
+    [[ -n "$init" ]] || { fail "probe calls atkd_fan_init"; return; }
+    [[ -n "$reg" ]] || { fail "probe registers the platform profile"; return; }
+    [[ "$init" -lt "$reg" ]] || fail "registers the profile (line $reg) before atkd_fan_init (line $init)"
+    has "decided in atkd_logic.h" "atkd_probe_fan(read, thpl)" "$(cat "$ATKD_DRIVER/atkd_main.c")"
+}
+t "probe settles the fan mode before registering the platform profile" fan_init_before_profile
+
 logic_unit_tests() {
     local cc="${CC:-cc}" out
     command -v "$cc" >/dev/null 2>&1 || { fail "no C compiler ($cc)"; return; }

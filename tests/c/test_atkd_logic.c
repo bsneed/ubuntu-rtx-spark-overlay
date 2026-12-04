@@ -122,6 +122,37 @@ static void test_thpl(void)
 	CHECK(atkd_thpl_to_profile(0xff, &p) == -EIO);
 }
 
+/* THPL reads 0 at boot until the first set; only then is balanced set. */
+static void test_probe_fan(void)
+{
+	u64 valid[] = { ATKD_THPL_STANDARD, ATKD_THPL_SILENT, ATKD_THPL_PERFORMANCE };
+	u64 invalid[] = {
+		0, 3, 5, 6, 7, 8, 0xff, 0x100,
+		0x100000000ULL, 0x100000001ULL, 0x100000002ULL, 0x100000004ULL,
+		0xffffffffffffffffULL,
+	};
+	unsigned int i;
+
+	/* the boot the bug was seen on */
+	CHECK(atkd_probe_fan(true, 0) == ATKD_FAN_STANDARD);
+	for (i = 0; i < sizeof(invalid) / sizeof(invalid[0]); i++) {
+		CHECK(atkd_probe_fan(true, invalid[i]) == ATKD_FAN_STANDARD);
+		CHECK(atkd_probe_fan(false, invalid[i]) == -1);
+	}
+	/* a mode the firmware holds, or might, is never overwritten */
+	for (i = 0; i < sizeof(valid) / sizeof(valid[0]); i++) {
+		CHECK(atkd_probe_fan(true, valid[i]) == -1);
+		CHECK(atkd_probe_fan(false, valid[i]) == -1);
+	}
+	CHECK(atkd_probe_fan(true, 1) == -1);
+	CHECK(atkd_probe_fan(true, 2) == -1);
+	CHECK(atkd_probe_fan(true, 4) == -1);
+	/* balanced, as DEVS takes it, not THPL's 1 or another mode */
+	CHECK(ATKD_FAN_STANDARD == 0);
+	CHECK(atkd_probe_fan(true, 0) != ATKD_FAN_PERFORMANCE);
+	CHECK(atkd_probe_fan(true, 0) != ATKD_FAN_SILENT);
+}
+
 static void test_charge_limit_check(void)
 {
 	CHECK(atkd_charge_limit_check(1) == 1);
@@ -157,6 +188,7 @@ int main(void)
 	test_fan_values();
 	test_round_trips();
 	test_thpl();
+	test_probe_fan();
 	test_charge_limit_check();
 	test_charge_limit_mailbox();
 	printf("ok: %d checks, %d failed\n", checks, failures);

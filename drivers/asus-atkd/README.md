@@ -29,6 +29,9 @@ the EC over FF-A directly instead.
 - The firmware answers a fan-mode status query with a constant (`0x00010003`), so the current
   mode is read from `\_SB.THPL`, where the firmware records it (1 standard, 4 performance,
   2 silent). The driver reapplies its last mode on resume.
+- Nothing sets `THPL` at boot, so it reads 0 until the first fan-mode set and the profile can't
+  be read. When probe finds 0 (or anything but 1, 2 or 4) it sets balanced once. A mode `THPL`
+  already holds is left alone, and so is one it couldn't read.
 - The charge limit is read from EC mailbox `0x05` (`\_SB.EC0.REBC`): byte 0, bit 7 masked (it
   stays set until a limit is first applied, so `0xe4` reads as 100 %). Setting it takes about a
   second because the firmware sleeps afterwards.
