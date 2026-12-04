@@ -1,0 +1,55 @@
+# ubuntu-rtx-spark-overlay
+
+Fills the gaps in Ubuntu's official support for NVIDIA RTX Spark laptops. This is an overlay on
+Canonical's stack, never a replacement for it.
+
+**Start with Canonical's guide:**
+[Install Ubuntu on RTX Spark](https://ubuntu.com/docs/nvidia-workstation/how-to/rtx-spark/).
+Install their image, finish their post-install steps, then run this.
+
+## Rules
+
+1. **Canonical owns the platform.** This repository never touches the kernel, the NVIDIA driver,
+   apt sources or pins, or dpkg diversions. If something needs one of those, it gets reported to
+   Canonical instead.
+2. **Fill gaps only.** Each piece checks for its own hardware and does nothing on other laptops.
+3. **Every piece has an exit condition.** Its README says which upstream change retires it. The
+   goal is for this repository to shrink.
+4. **Fixes go upstream too.** Anything that belongs in the kernel or a distro package is sent
+   there; carrying it here is a stopgap.
+
+## Install
+
+```sh
+./install.sh --check   # what applies to this laptop; changes nothing
+./install.sh           # install it (asks for sudo; don't run it with sudo)
+```
+
+Safe to run again: a piece that is already in place is left alone.
+
+## Pieces
+
+| Piece | Hardware | Fixes | Retired when |
+|---|---|---|---|
+| [`hid-asus`](drivers/hid-asus) | keyboard `0B05:4B42` (ASUS ProArt P16 H7607BA, ProArt P14, Zenbook A16) | keyboard backlight levels, Fn-lock, F5/F6 display brightness | Canonical's kernel carries the patches |
+
+## Tested on
+
+| Laptop | Image | Kernel |
+|---|---|---|
+| ASUS ProArt P16 H7607BA, 128 GB, BIOS 305 | RTX Spark Concept rc4 | 7.0.0-2024-nvidia-bos |
+
+## Tests
+
+```sh
+bash tests/run.sh
+```
+
+Nothing in the tests touches the machine: each one runs in a temp directory against stand-ins for
+sudo, DKMS and the rest.
+
+## Credits
+
+The `hid-asus` patches come from the [Omarchy](https://github.com/omacom/omarchy-pkgs) project and
+[LeonMarzollDev/proart-p16-linux](https://github.com/LeonMarzollDev/proart-p16-linux), which has a
+lot of ProArt P16 research that made this possible.

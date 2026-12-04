@@ -1,0 +1,18 @@
+# Kernel module build output (a manual `make` in drivers/*)
+*.o
+*.ko
+*.ko.zst
+*.mod
+*.mod.c
+*.cmd
+.*.cmd
+*.symvers
+modules.order
+.tmp_versions/
+
+# Editors and OS
+*.swp
+*~
+.DS_Store
+.vscode/
+.idea/
