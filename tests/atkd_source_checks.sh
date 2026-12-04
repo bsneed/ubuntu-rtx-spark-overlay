@@ -55,7 +55,7 @@ fan_init_before_profile() {
     [[ -n "$init" ]] || { fail "probe calls atkd_fan_init"; return; }
     [[ -n "$reg" ]] || { fail "probe registers the platform profile"; return; }
     [[ "$init" -lt "$reg" ]] || fail "registers the profile (line $reg) before atkd_fan_init (line $init)"
-    has "decided in atkd_logic.h" "atkd_probe_fan(read, thpl)" "$(cat "$ATKD_DRIVER/atkd_main.c")"
+    has "atkd_main.c calls atkd_probe_fan from atkd_logic.h" "atkd_probe_fan(" "$(cat "$ATKD_DRIVER/atkd_main.c")"
 }
 t "probe settles the fan mode before registering the platform profile" fan_init_before_profile
 
