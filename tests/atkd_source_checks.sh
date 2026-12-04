@@ -49,14 +49,15 @@ udev_rule() {
 t "the udev rule hands battery limits to UPower" udev_rule
 
 # first_call FUNCTION TEXT: the first line of TEXT that calls FUNCTION,
-# skipping lines that are comments.
+# ignoring comments: /* ... */ and // on a line, and lines inside a block.
 first_call() {
-    grep -nE "(^|[^[:alnum:]_])$1\(" <<<"$2" |
-        grep -vE '^[0-9]+:[[:space:]]*(/[*/]|\*)' | head -1 | cut -d: -f1
+    sed -e 's|/\*.*\*/||g' -e 's|//.*||' <<<"$2" |
+        grep -nE "(^|[^[:alnum:]_])$1\(" |
+        grep -vE '^[0-9]+:[[:space:]]*(/\*|\*)' | head -1 | cut -d: -f1
 }
 
 fan_init_before_profile() {
-    local probe init reg
+    local probe init reg fan_init
     probe="$(sed -n '/^static int atkd_probe(/,/^}/p' "$ATKD_DRIVER/atkd_main.c")"
     [[ -n "$probe" ]] || { fail "atkd_main.c defines atkd_probe"; return; }
     init="$(first_call atkd_fan_init "$probe")"
@@ -65,7 +66,9 @@ fan_init_before_profile() {
     [[ -n "$reg" ]] || { fail "probe registers the platform profile"; return; }
     [[ "$init" -lt "$reg" ]] ||
         fail "probe registers the profile (line $reg of probe) before atkd_fan_init (line $init)"
-    has "atkd_main.c calls atkd_probe_fan from atkd_logic.h" "atkd_probe_fan(" "$(cat "$ATKD_DRIVER/atkd_main.c")"
+    fan_init="$(sed -n '/^static void atkd_fan_init(/,/^}/p' "$ATKD_DRIVER/atkd_main.c")"
+    [[ -n "$(first_call atkd_probe_fan "$fan_init")" ]] ||
+        fail "atkd_fan_init decides through atkd_probe_fan from atkd_logic.h"
 }
 t "probe settles the fan mode before registering the platform profile" fan_init_before_profile
 

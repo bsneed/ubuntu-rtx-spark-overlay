@@ -122,7 +122,6 @@ static void test_thpl(void)
 	CHECK(atkd_thpl_to_profile(0xff, &p) == -EIO);
 }
 
-/* THPL reads 0 at boot until the first set; only then is balanced set. */
 /* atkd_probe_fan's answer; *fan starts as a sentinel no mode uses. */
 #define PROBE_SENTINEL	(-12345)
 
@@ -132,6 +131,7 @@ static bool probe(bool thpl_read, u64 thpl, int *fan)
 	return atkd_probe_fan(thpl_read, thpl, fan);
 }
 
+/* THPL reads 0 at boot until the first set; only then is balanced set. */
 static void test_probe_fan(void)
 {
 	u64 valid[] = { ATKD_THPL_STANDARD, ATKD_THPL_SILENT, ATKD_THPL_PERFORMANCE };
