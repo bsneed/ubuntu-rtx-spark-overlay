@@ -85,17 +85,7 @@ logic_unit_tests() {
 }
 t "atkd_logic.h passes its C tests" logic_unit_tests
 
-# Only where the running kernel's headers are installed; elsewhere it says so.
-module_builds() {
-    local kdir
-    kdir="/lib/modules/$(command uname -r)/build"
-    if [[ ! -d "$kdir" ]]; then
-        echo "  (skipped: no kernel headers at $kdir)"
-        return
-    fi
-    cp -R "$ATKD_DRIVER" "$T/build"
-    make -C "$kdir" M="$T/build" KCFLAGS=-Werror modules >"$T/make.log" 2>&1
-    eq "builds without warnings" 0 $?
-    exists "$T/build/asus-atkd.ko"
+atkd_module_builds() {
+    module_builds asus-atkd asus-atkd.ko
 }
-t "the module builds against the running kernel with warnings as errors" module_builds
+t "the module builds with warnings as errors against each kernel tree" atkd_module_builds

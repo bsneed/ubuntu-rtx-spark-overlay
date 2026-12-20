@@ -262,5 +262,6 @@ uninstall_fails() {
 }
 t "uninstall stops and says why when a step fails" uninstall_fails
 
+source "$(dirname "${BASH_SOURCE[0]}")/module_build.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/atkd_source_checks.sh"
 finish

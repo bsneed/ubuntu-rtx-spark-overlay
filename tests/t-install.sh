@@ -4,9 +4,12 @@
 # shellcheck disable=SC2016  # $(id -u) is matched literally
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-# Two stand-in pieces: "here" applies, "away" doesn't.
+# Two stand-in pieces: "here" applies, "away" doesn't. The retired-piece
+# cleanup is stood in for too (tests/t-retired.sh tests the real one).
 fake_pieces() {
     load install.sh
+    retired_remove() { record "remove retired"; return "${RETIRED_RC:-0}"; }
+    retired_check() { log "check retired"; }
     PIECES="here away"
     here_describe() { echo "the here piece"; }
     here_applies() { return 0; }
@@ -22,7 +25,8 @@ installs_what_applies() {
     fake_pieces
     main
     eq "succeeds" 0 $?
-    eq "installs only the piece that applies" "install here" "$(calls)"
+    eq "removes retired pieces, then installs only the piece that applies" "remove retired
+install here" "$(calls)"
     has "heads the piece" "== the here piece" "$(msgs)"
     has "says what it skipped" "skip the away piece: not this hardware" "$(msgs)"
 }
@@ -33,6 +37,7 @@ check_changes_nothing() {
     main --check
     eq "succeeds" 0 $?
     eq "installs nothing" "" "$(calls)"
+    has "reports retired pieces" "check retired" "$(msgs)"
     has "lists what applies" "applies the here piece" "$(msgs)"
     has "lists what doesn't" "skip the away piece: not this hardware" "$(msgs)"
 }
@@ -53,6 +58,22 @@ failure_reported() {
 }
 t "a failed piece doesn't stop the others, and main fails at the end" failure_reported
 
+retired_failure_reported() {
+    fake_pieces
+    RETIRED_RC=1
+    main
+    eq "install fails" 1 $?
+    has "still installs the pieces" "install here" "$(calls)"
+    has "names it" "Failed: retired-hid-asus" "$(msgs)"
+    : >"$CALLS"
+    : >"$MSGS"
+    main --uninstall
+    eq "uninstall fails" 1 $?
+    has "still removes the pieces" "uninstall away" "$(calls)"
+    has "uninstall names it" "Failed: retired-hid-asus" "$(msgs)"
+}
+t "a failed retired-piece removal fails install.sh at the end" retired_failure_reported
+
 bad_argument() {
     fake_pieces
     main --bogus
@@ -62,6 +83,8 @@ bad_argument() {
     main --help
     eq "help succeeds" 0 $?
     eq "help installs nothing" "" "$(calls)"
+    has "help explains --check" "--check      list what applies" "$(msgs)"
+    has "help explains --uninstall" "--uninstall  remove every piece" "$(msgs)"
 }
 t "unknown arguments show usage and install nothing" bad_argument
 
@@ -73,8 +96,9 @@ real_pieces_registered() {
             declare -F "${piece}_$fn" >/dev/null || fail "$piece has no ${piece}_$fn"
         done
     done
-    has "hid_asus is installed" "hid_asus" "$PIECES"
-    has "asus_atkd is installed" "asus_atkd" "$PIECES"
+    eq "the pieces, in order" "asus_atkd n1x_wake_timer" "$PIECES"
+    lacks "hid_asus is retired" "hid_asus" "$PIECES"
+    if declare -F hid_asus_install >/dev/null; then fail "hid_asus_install still defined"; fi
 }
 t "every listed piece has describe, applies, install and uninstall" real_pieces_registered
 
@@ -82,7 +106,8 @@ uninstall_everything() {
     fake_pieces
     main --uninstall
     eq "succeeds" 0 $?
-    eq "every piece, whatever the hardware" "uninstall here
+    eq "every piece, whatever the hardware" "remove retired
+uninstall here
 uninstall away" "$(calls)"
     has "heads each" "== remove the away piece" "$(msgs)"
 }

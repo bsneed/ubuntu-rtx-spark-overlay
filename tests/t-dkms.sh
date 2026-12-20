@@ -160,6 +160,30 @@ install_file_cases() {
 }
 t "install_file copies only on a difference and reports which" install_file_cases
 
+install_file_mode() {
+    demo
+    local rc dest="$T/modprobe.d/hook"
+    echo one >"$T/new"
+    rc=0; install_file "$T/new" "$dest" 755 || rc=$?
+    eq "a new file changes" 0 "$rc"
+    has "with the mode" "sudo install -m 755 $T/new $dest" "$(calls)"
+    exists "$(find "$dest" -prune -perm 755)"
+    : >"$CALLS"
+    rc=0; install_file "$T/new" "$dest" 755 || rc=$?
+    eq "same content and mode don't" 1 "$rc"
+    eq "and run nothing" "" "$(calls)"
+    chmod 644 "$dest"
+    rc=0; install_file "$T/new" "$dest" 755 || rc=$?
+    eq "same content, other mode changes" 0 "$rc"
+    exists "$(find "$dest" -prune -perm 755)"
+    chmod 600 "$dest"
+    : >"$CALLS"
+    rc=0; install_file "$T/new" "$dest" || rc=$?
+    eq "without a mode, permissions don't count" 1 "$rc"
+    eq "so nothing runs" "" "$(calls)"
+}
+t "install_file with a mode also puts the mode right" install_file_mode
+
 remove_file_cases() {
     demo
     local rc
