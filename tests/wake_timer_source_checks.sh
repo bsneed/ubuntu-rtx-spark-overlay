@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Checks on drivers/n1x-wake-timer itself. Sourced by t-n1x-wake-timer.sh.
+# Checks on drivers/n1x-wake-timer itself. Sourced by t-n1x-wake-timer-remove.sh.
 
 WAKE_DRIVER="$ROOT/drivers/n1x-wake-timer"
 

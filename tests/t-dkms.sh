@@ -35,6 +35,22 @@ demo-pkg-other/5.0, 7.0.0-test, aarch64: installed"
 }
 t "dkms_versions lists each version of one package" versions_listed
 
+versions_without_kernel() {
+    demo
+    DKMS_STATUS="$PKG/1.0: added"
+    eq "added only" "1.0" "$(dkms_versions "$PKG")"
+    DKMS_STATUS="$PKG/0.9: broken"
+    eq "broken" "0.9" "$(dkms_versions "$PKG")"
+    DKMS_STATUS="$PKG/2.1: added
+$PKG/1.0, 7.0.0-test, aarch64: installed
+$PKG/0.9: broken
+demo-pkg-other/5.0: added"
+    eq "mixed with installed lines" "0.9
+1.0
+2.1" "$(dkms_versions "$PKG")"
+}
+t "dkms_versions counts versions DKMS has only added, or broken" versions_without_kernel
+
 current_when_identical() {
     demo
     built "$PKG" 2.1 "$T/demo" a.c dkms.conf
@@ -59,6 +75,9 @@ not_current() {
     DKMS_STATUS="$PKG/2.1, 7.0.0-test, aarch64: built"
     dkms_current "$PKG" 2.1 7.0.0-test "$T/demo"
     eq "built but not installed" 1 $?
+    DKMS_STATUS="$PKG/2.1: added"
+    dkms_current "$PKG" 2.1 7.0.0-test "$T/demo"
+    eq "added but not built" 1 $?
 }
 t "dkms_current: anything but an identical install is not current" not_current
 

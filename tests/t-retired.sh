@@ -62,6 +62,18 @@ any_version() {
 }
 t "any version DKMS knows counts" any_version
 
+added_only() {
+    old_installed
+    DKMS_STATUS="$OLD/1.0: added"
+    rm -f "$(retired_hid_asus_conf)"
+    main
+    eq "succeeds" 0 $?
+    eq "removes the added-only package" 1 "$(count "sudo dkms remove $OLD/1.0 --all")"
+    absent "$T/src/$OLD-1.0"
+    eq "DKMS no longer knows it" "" "$DKMS_STATUS"
+}
+t "a package DKMS has only added is removed too" added_only
+
 options_only() {
     setup
     echo "options hid_asus fnlock_default=0" >"$(retired_hid_asus_conf)"

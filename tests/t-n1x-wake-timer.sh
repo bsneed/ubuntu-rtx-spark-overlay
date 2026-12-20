@@ -134,7 +134,7 @@ t "building for a kernel that isn't running leaves the running one alone" other_
 
 stops_for_rival() {
     local f
-    for f in "DKMS" "$T/modules-load.d/n1x-wake-timer.conf" "$T/modprobe.d/n1x-wake-timer.conf" \
+    for f in "DKMS" "DKMS-added" "$T/modules-load.d/n1x-wake-timer.conf" "$T/modprobe.d/n1x-wake-timer.conf" \
         "$T/system-sleep/n1x-wake-timer"; do
         laptop
         rm -f "$T"/modules-load.d/* "$T"/modprobe.d/* "$T"/system-sleep/*
@@ -142,6 +142,8 @@ stops_for_rival() {
         : >"$MSGS"
         if [[ "$f" == DKMS ]]; then
             DKMS_STATUS="n1x-83n7/20261127, 7.0.0-test, aarch64: installed"
+        elif [[ "$f" == DKMS-added ]]; then
+            DKMS_STATUS="n1x-83n7/20261127: added"
         else
             echo x >"$f"
         fi
@@ -150,8 +152,8 @@ stops_for_rival() {
         has "$f: names upstream" "amurgola/yoga-9-16n1x11-linux is already installed" "$(msgs)"
         eq "$f: touches nothing" "" "$(calls)"
         absent "$(n1x_wake_timer_hook)"
-        if [[ "$f" == DKMS ]]; then
-            has "says how" "sudo dkms remove n1x-83n7/<version> --all; sudo rm -rf /usr/src/n1x-83n7-*  (found 20261127)" "$(msgs)"
+        if [[ "$f" == DKMS* ]]; then
+            has "$f: says how" "sudo dkms remove n1x-83n7/<version> --all; sudo rm -rf /usr/src/n1x-83n7-*  (found 20261127)" "$(msgs)"
         else
             has "$f: says how" "sudo rm -f $f" "$(msgs)"
             lacks "$f: no DKMS advice" "dkms remove" "$(msgs)"

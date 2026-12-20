@@ -19,11 +19,12 @@ sandbox() {
     load pieces/retired.sh
     load pieces/asus-atkd.sh
     load pieces/n1x-wake-timer.sh
-    mkdir -p "$T/overlay" "$T/src" "$T/modprobe.d" "$T/rules.d" "$T/modules-load.d" \
+    mkdir -p "$T/overlay" "$T/src" "$T/lib-modules" "$T/modprobe.d" "$T/rules.d" "$T/modules-load.d" \
         "$T/system-sleep" "$T/dmi" "$T/acpi" "$T/profiles" "$T/module"
     cp -R "$ROOT/drivers" "$T/overlay/"
     OVERLAY_ROOT="$T/overlay"
     OVERLAY_USR_SRC="$T/src"
+    OVERLAY_LIB_MODULES="$T/lib-modules"
     OVERLAY_MODPROBE_D="$T/modprobe.d"
     OVERLAY_UDEV_RULES_D="$T/rules.d"
     OVERLAY_MODULES_LOAD_D="$T/modules-load.d"
@@ -44,7 +45,8 @@ uname() {
     [[ "${1:-}" == "-r" ]] && echo "$RUNNING"
 }
 
-# dkms status [PKG[/VER]] [-k KREL]: the DKMS_STATUS lines that match.
+# dkms status [PKG[/VER]] [-k KREL]: the DKMS_STATUS lines that match. As
+# in dkms, a line with no kernel ("PKG/VER: added") shows for any KREL.
 dkms() {
     local want="${2:-}" krel="" line
     [[ "${3:-}" == "-k" ]] && krel="$4"
@@ -54,8 +56,8 @@ dkms() {
     fi
     printf '%s\n' "$DKMS_STATUS" | while IFS= read -r line; do
         [[ -n "$line" ]] || continue
-        [[ "$line" == "$want"/* || "$line" == "$want,"* ]] || continue
-        [[ -z "$krel" || "$line" == *", $krel, "* ]] || continue
+        [[ "$line" == "$want"/* || "$line" == "$want,"* || "$line" == "$want:"* ]] || continue
+        [[ -z "$krel" || "$line" == *", $krel, "* || "$line" != *,* ]] || continue
         echo "$line"
     done
 }
@@ -66,15 +68,30 @@ profile() {
     echo "$1" >"$T/profiles/platform-profile-$2/name"
 }
 
-# sudo records the command. install, rm and tee run for real, but only on
-# paths inside the sandbox; modprobe of asus_atkd and n1x_wake_timer acts out
-# the module coming and going; everything else only records.
+# forget PKG/VER: DKMS no longer knows that version, on any kernel.
+forget() {
+    local line keep=""
+    while IFS= read -r line; do
+        [[ -z "$line" || "$line" == "$1,"* || "$line" == "$1:"* ]] && continue
+        keep="${keep:+$keep
+}$line"
+    done <<<"$DKMS_STATUS"
+    DKMS_STATUS="$keep"
+}
+
+# sudo records the command. `dkms remove PKG/VER --all` forgets PKG/VER.
+# install, rm and tee run for real, but only on paths inside the sandbox;
+# modprobe of asus_atkd and n1x_wake_timer acts out the module coming and
+# going; everything else only records.
 sudo() {
     local a
     record "sudo $*"
     # shellcheck disable=SC2053  # FAIL_ON is a pattern
     [[ "$*" == $FAIL_ON ]] && return 1
     case "$1 ${2:-} ${3:-}" in
+        "dkms remove "*)
+            [[ "${4:-}" == "--all" ]] && forget "$3"
+            return 0 ;;
         "modprobe asus_atkd "*)
             mkdir -p "$T/module/asus_atkd"
             [[ "$REGISTERS" -eq 1 ]] && profile asus-atkd 9
