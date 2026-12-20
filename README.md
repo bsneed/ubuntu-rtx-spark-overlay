@@ -26,9 +26,12 @@ Install their image, finish their post-install steps, then run this.
 ./install.sh --uninstall  # remove every piece, back to Canonical's stack
 ```
 
-The pieces that build a kernel module are built for every installed kernel that has headers
-(`/lib/modules/<kernel>/build`), so a laptop with both rc5 kernels keeps them in both; a kernel
-they don't build for gets a warning and the install goes on.
+When a piece builds its kernel module, it builds it for every installed kernel that has headers
+(`/lib/modules/<kernel>/build`), so a laptop with both rc5 kernels gets it in both; a kernel it
+doesn't build for gets a warning and the install goes on. DKMS builds it for kernels installed
+later. A piece that is already built for the kernel it runs under doesn't look at the others: to
+fill in a kernel that went without (an earlier failure, or an install from before this change),
+run `KREL=<that kernel> ./install.sh`.
 
 Safe to run again: a piece that is already in place is left alone. A retired piece that is still
 installed (see below) is removed, by `./install.sh` and by `./install.sh --uninstall`.

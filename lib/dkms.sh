@@ -13,11 +13,13 @@ dkms_conf_version() {
 }
 
 # dkms_versions PKG: every version of PKG that DKMS knows, one a line. A
-# version it has only added, or lost the sources of, shows as "PKG/VER: added"
-# or "PKG/VER: broken", without a kernel.
+# version it has only added shows as "PKG/VER: added", without a kernel. One
+# whose sources are gone shows as "PKG/VER: broken" and is left out: dkms
+# refuses to remove it (it needs `sudo rm -rf /var/lib/dkms/PKG/VER`).
 dkms_versions() {
     command -v dkms >/dev/null 2>&1 || return 0
-    dkms status "$1" 2>/dev/null | sed -n "s#^$1/\\([^,:]*\\)[,:].*#\\1#p" | sort -u
+    dkms status "$1" 2>/dev/null |
+        sed -n -e "/^$1\/[^,:]*: broken\$/d" -e "s#^$1/\\([^,:]*\\)[,:].*#\\1#p" | sort -u
 }
 
 # dkms_current PKG VERSION KREL DIR FILE...: DKMS has VERSION installed for
