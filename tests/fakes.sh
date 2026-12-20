@@ -5,26 +5,31 @@
 #
 # Knobs a test sets before calling a piece:
 #   DKMS_STATUS  lines `dkms status` knows, e.g.
-#                "rtx-spark-hid-asus/1.0, 7.0.0-test, aarch64: installed"
+#                "rtx-spark-asus-atkd/1.0.1, 7.0.0-test, aarch64: installed"
 #   FAIL_ON      a pattern; any sudo command matching it fails
 #   RUNNING      what `uname -r` says (default 7.0.0-test)
 #   REGISTERS    0 makes `modprobe asus_atkd` load without registering
+#   PERIOD       what n1x_wake_timer's period reads once loaded (default 7200)
 
 # sandbox: load the libraries and every piece against a sandbox. OVERLAY_ROOT
 # is a copy of the repository's drivers, so a test can edit them.
 sandbox() {
     load lib/common.sh
     load lib/dkms.sh
-    load pieces/hid-asus.sh
+    load pieces/retired.sh
     load pieces/asus-atkd.sh
-    mkdir -p "$T/overlay" "$T/src" "$T/modprobe.d" "$T/rules.d" \
-        "$T/hid" "$T/acpi" "$T/profiles" "$T/module"
+    load pieces/n1x-wake-timer.sh
+    mkdir -p "$T/overlay" "$T/src" "$T/lib-modules" "$T/modprobe.d" "$T/rules.d" "$T/modules-load.d" \
+        "$T/system-sleep" "$T/dmi" "$T/acpi" "$T/profiles" "$T/module"
     cp -R "$ROOT/drivers" "$T/overlay/"
     OVERLAY_ROOT="$T/overlay"
     OVERLAY_USR_SRC="$T/src"
+    OVERLAY_LIB_MODULES="$T/lib-modules"
     OVERLAY_MODPROBE_D="$T/modprobe.d"
     OVERLAY_UDEV_RULES_D="$T/rules.d"
-    OVERLAY_SYSFS_HID="$T/hid"
+    OVERLAY_MODULES_LOAD_D="$T/modules-load.d"
+    OVERLAY_SYSTEM_SLEEP="$T/system-sleep"
+    OVERLAY_SYSFS_DMI="$T/dmi"
     OVERLAY_SYSFS_ACPI="$T/acpi"
     OVERLAY_SYSFS_PROFILES="$T/profiles"
     OVERLAY_SYSFS_MODULE="$T/module"
@@ -32,6 +37,7 @@ sandbox() {
     FAIL_ON="no-such-command"
     RUNNING="7.0.0-test"
     REGISTERS=1
+    PERIOD=7200
     unset KREL
 }
 
@@ -39,7 +45,8 @@ uname() {
     [[ "${1:-}" == "-r" ]] && echo "$RUNNING"
 }
 
-# dkms status [PKG[/VER]] [-k KREL]: the DKMS_STATUS lines that match.
+# dkms status [PKG[/VER]] [-k KREL]: the DKMS_STATUS lines that match. As
+# in dkms, a line with no kernel ("PKG/VER: added") shows for any KREL.
 dkms() {
     local want="${2:-}" krel="" line
     [[ "${3:-}" == "-k" ]] && krel="$4"
@@ -49,8 +56,8 @@ dkms() {
     fi
     printf '%s\n' "$DKMS_STATUS" | while IFS= read -r line; do
         [[ -n "$line" ]] || continue
-        [[ "$line" == "$want"/* || "$line" == "$want,"* ]] || continue
-        [[ -z "$krel" || "$line" == *", $krel, "* ]] || continue
+        [[ "$line" == "$want"/* || "$line" == "$want,"* || "$line" == "$want:"* ]] || continue
+        [[ -z "$krel" || "$line" == *", $krel, "* || "$line" != *,* ]] || continue
         echo "$line"
     done
 }
@@ -61,21 +68,43 @@ profile() {
     echo "$1" >"$T/profiles/platform-profile-$2/name"
 }
 
-# sudo records the command. install, rm and tee run for real, but only on
-# paths inside the sandbox; modprobe of asus_atkd acts out the module coming
-# and going; everything else only records.
+# forget PKG/VER: DKMS no longer knows that version, on any kernel.
+forget() {
+    local line keep=""
+    while IFS= read -r line; do
+        [[ -z "$line" || "$line" == "$1,"* || "$line" == "$1:"* ]] && continue
+        keep="${keep:+$keep
+}$line"
+    done <<<"$DKMS_STATUS"
+    DKMS_STATUS="$keep"
+}
+
+# sudo records the command. `dkms remove PKG/VER --all` forgets PKG/VER.
+# install, rm and tee run for real, but only on paths inside the sandbox;
+# modprobe of asus_atkd and n1x_wake_timer acts out the module coming and
+# going; everything else only records.
 sudo() {
     local a
     record "sudo $*"
     # shellcheck disable=SC2053  # FAIL_ON is a pattern
     [[ "$*" == $FAIL_ON ]] && return 1
     case "$1 ${2:-} ${3:-}" in
+        "dkms remove "*)
+            [[ "${4:-}" == "--all" ]] && forget "$3"
+            return 0 ;;
         "modprobe asus_atkd "*)
             mkdir -p "$T/module/asus_atkd"
             [[ "$REGISTERS" -eq 1 ]] && profile asus-atkd 9
             return 0 ;;
         "modprobe -r asus_atkd")
             rm -rf "$T/module/asus_atkd" "$T/profiles/platform-profile-9"
+            return 0 ;;
+        "modprobe n1x_wake_timer "*)
+            mkdir -p "$T/module/n1x_wake_timer/parameters"
+            echo "$PERIOD" >"$T/module/n1x_wake_timer/parameters/period"
+            return 0 ;;
+        "modprobe -r n1x_wake_timer")
+            rm -rf "$T/module/n1x_wake_timer"
             return 0 ;;
     esac
     case "$1" in

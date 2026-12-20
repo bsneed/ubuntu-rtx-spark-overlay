@@ -35,6 +35,26 @@ demo-pkg-other/5.0, 7.0.0-test, aarch64: installed"
 }
 t "dkms_versions lists each version of one package" versions_listed
 
+versions_without_kernel() {
+    demo
+    DKMS_STATUS="$PKG/1.0: added"
+    eq "added only" "1.0" "$(dkms_versions "$PKG")"
+    # dkms 3.2 refuses to remove a broken version, so it isn't listed.
+    DKMS_STATUS="$PKG/0.9: broken"
+    eq "broken left out" "" "$(dkms_versions "$PKG")"
+    DKMS_STATUS="$PKG/2.1: added
+$PKG/1.0, 7.0.0-test, aarch64: installed
+$PKG/0.9: broken
+demo-pkg-other/5.0: added"
+    eq "mixed with installed lines" "1.0
+2.1" "$(dkms_versions "$PKG")"
+    : >"$CALLS"
+    dkms_remove_all "$PKG"
+    eq "removes the rest" 0 $?
+    lacks "never asks dkms to remove a broken one" "$PKG/0.9" "$(calls)"
+}
+t "dkms_versions counts versions DKMS has only added, not broken ones" versions_without_kernel
+
 current_when_identical() {
     demo
     built "$PKG" 2.1 "$T/demo" a.c dkms.conf
@@ -59,6 +79,9 @@ not_current() {
     DKMS_STATUS="$PKG/2.1, 7.0.0-test, aarch64: built"
     dkms_current "$PKG" 2.1 7.0.0-test "$T/demo"
     eq "built but not installed" 1 $?
+    DKMS_STATUS="$PKG/2.1: added"
+    dkms_current "$PKG" 2.1 7.0.0-test "$T/demo"
+    eq "added but not built" 1 $?
 }
 t "dkms_current: anything but an identical install is not current" not_current
 
@@ -159,6 +182,30 @@ install_file_cases() {
     eq "a failed copy" 2 "$rc"
 }
 t "install_file copies only on a difference and reports which" install_file_cases
+
+install_file_mode() {
+    demo
+    local rc dest="$T/modprobe.d/hook"
+    echo one >"$T/new"
+    rc=0; install_file "$T/new" "$dest" 755 || rc=$?
+    eq "a new file changes" 0 "$rc"
+    has "with the mode" "sudo install -m 755 $T/new $dest" "$(calls)"
+    exists "$(find "$dest" -prune -perm 755)"
+    : >"$CALLS"
+    rc=0; install_file "$T/new" "$dest" 755 || rc=$?
+    eq "same content and mode don't" 1 "$rc"
+    eq "and run nothing" "" "$(calls)"
+    chmod 644 "$dest"
+    rc=0; install_file "$T/new" "$dest" 755 || rc=$?
+    eq "same content, other mode changes" 0 "$rc"
+    exists "$(find "$dest" -prune -perm 755)"
+    chmod 600 "$dest"
+    : >"$CALLS"
+    rc=0; install_file "$T/new" "$dest" || rc=$?
+    eq "without a mode, permissions don't count" 1 "$rc"
+    eq "so nothing runs" "" "$(calls)"
+}
+t "install_file with a mode also puts the mode right" install_file_mode
 
 remove_file_cases() {
     demo

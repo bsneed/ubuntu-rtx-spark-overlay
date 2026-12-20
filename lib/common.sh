@@ -23,11 +23,14 @@ kernel_release() {
     echo "${KREL:-$(uname -r)}"
 }
 
-# install_file SRC DEST: copy SRC to DEST (mode 644) when they differ.
+# install_file SRC DEST [MODE]: copy SRC to DEST (mode MODE, default 644)
+# when they differ. With a MODE, a DEST with other permissions differs too.
 # Returns 0 when DEST changed, 1 when it was already the same, 2 on failure.
 install_file() {
-    cmp -s "$1" "$2" && return 1
-    sudo install -m 644 "$1" "$2" || return 2
+    if cmp -s "$1" "$2"; then
+        [[ -z "${3:-}" || -n "$(find "$2" -prune -perm "$3" 2>/dev/null)" ]] && return 1
+    fi
+    sudo install -m "${3:-644}" "$1" "$2" || return 2
 }
 
 # remove_file PATH: delete PATH if it exists. Returns 0 when it was removed,

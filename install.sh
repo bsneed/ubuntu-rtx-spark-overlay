@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Installs every piece of the overlay that this laptop needs. Each piece checks
-# for its own hardware and skips itself otherwise. Safe to run again.
+# for its own hardware and skips itself otherwise. Safe to run again. Pieces
+# that were retired (hid-asus, for the rc5 image) are removed wherever they
+# are still installed.
 #   ./install.sh              install
-#   ./install.sh --check      list the pieces that apply, change nothing
+#   ./install.sh --check      list what applies and what would be removed, change nothing
 #   ./install.sh --uninstall  remove every piece, back to Canonical's stack
 set -euo pipefail
 
@@ -12,23 +14,29 @@ OVERLAY_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$OVERLAY_ROOT/lib/common.sh"
 # shellcheck source=lib/dkms.sh
 source "$OVERLAY_ROOT/lib/dkms.sh"
-# shellcheck source=pieces/hid-asus.sh
-source "$OVERLAY_ROOT/pieces/hid-asus.sh"
+# shellcheck source=pieces/retired.sh
+source "$OVERLAY_ROOT/pieces/retired.sh"
 # shellcheck source=pieces/asus-atkd.sh
 source "$OVERLAY_ROOT/pieces/asus-atkd.sh"
+# shellcheck source=pieces/n1x-wake-timer.sh
+source "$OVERLAY_ROOT/pieces/n1x-wake-timer.sh"
 
 # In install order. Each name N has N_describe, N_applies, N_install and
 # N_uninstall.
-PIECES="hid_asus asus_atkd"
+PIECES="asus_atkd n1x_wake_timer"
 
 usage() {
     log "Usage: $0 [--check | --uninstall]"
+    log "  (none)       install the pieces this laptop needs; remove retired ones"
+    log "  --check      list what applies and what would be removed; change nothing"
+    log "  --uninstall  remove every piece, back to Canonical's stack"
 }
 
 # uninstall: every piece, whatever the hardware, so a piece is removed even
 # from a laptop it no longer matches.
 uninstall() {
     local piece failed=""
+    retired_remove || failed=" retired-hid-asus"
     for piece in $PIECES; do
         log "== remove $("${piece}_describe")"
         "${piece}_uninstall" || failed="$failed $piece"
@@ -48,6 +56,12 @@ main() {
         -h | --help) usage; return 0 ;;
         *) usage; return 2 ;;
     esac
+
+    if [[ "$check" -eq 1 ]]; then
+        retired_check
+    else
+        retired_remove || failed=" retired-hid-asus"
+    fi
 
     for piece in $PIECES; do
         if ! "${piece}_applies"; then
